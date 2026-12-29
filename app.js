@@ -646,7 +646,7 @@ const DEFAULT_SETTINGS = {
   // 创作者信息：默认写死在代码里，保证任何评审打开网址都能看到作者身份；
   // 用户在设置页里的临时修改只保存在本机 localStorage，不影响线上默认值。
   creatorName: 'David与Livis',
-  creatorNote: '为理想车机打造的 60 键真实钢琴',
+  creatorNote: '为理想车机打造专属车载钢琴',
 };
 
 const NOTE_TABLE = [
@@ -663,6 +663,10 @@ function loadSettings() {
     // 创作者昵称若本地存的是空值（早期版本遗留），回落到默认值，
     // 保证设置页始终能展示作者身份
     if (!merged.creatorName) merged.creatorName = DEFAULT_SETTINGS.creatorName;
+    // 旧版默认介绍文案（早期版本遗留）自动迁移到新文案
+    if (!merged.creatorNote || merged.creatorNote === '为理想车机打造的 60 键真实钢琴') {
+      merged.creatorNote = DEFAULT_SETTINGS.creatorNote;
+    }
     return merged;
   } catch (e) {
     return { ...DEFAULT_SETTINGS };
