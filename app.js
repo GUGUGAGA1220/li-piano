@@ -10,39 +10,42 @@
  */
 
 /**
- * 采样数据（约 1.7 MB base64）不随主脚本加载，改为按需异步拉取：
- * 页面与琴键先渲染出来，音色在后台到达后按键即有声，弱网下不会整页白屏。
- * 单文件版（豆包托管）会把采样内联成 window.__PIANO_SAMPLES__，此处直接命中。
+ * 采样按八度分片，运行时按「中音区优先」的顺序逐个拉取、拉到一片就解码一片：
+ * 页面和琴键先出现，中音区几百 KB 到位就能开弹，弱网下不会整页白屏。
+ * 每片各自带 ?r= 重试，某一片卡住不影响其它片。
+ * 单文件版（豆包托管）把全部采样内联成 window.__PIANO_SAMPLES__，此处一次性命中。
  */
-let samplesPromise = null;
-function loadSampleData() {
-  if (window.__PIANO_SAMPLES__) return Promise.resolve(window.__PIANO_SAMPLES__);
-  if (!samplesPromise) {
-    samplesPromise = import('./samples.js')
-      .then((m) => m.PIANO_SAMPLES || m.default)
-      .catch((err) => { samplesPromise = null; throw err; });
-  }
-  return samplesPromise;
-}
+const OCTAVE_URLS = [
+  './samples/oct4.js',
+  './samples/oct5.js',
+  './samples/oct3.js',
+  './samples/oct6.js',
+  './samples/oct2.js',
+];
 
-/** 带重试的采样拉取：CDN 偶发 503 时换链接再试 */
-async function loadSampleDataWithRetry(tries = 3) {
+async function importOctave(url, tries = 4) {
   let lastErr = null;
   for (let i = 1; i <= tries; i++) {
     try {
-      if (i > 1 && !window.__PIANO_SAMPLES__) {
-        // 换一个 URL 绕过缓存里的失败结果
-        samplesPromise = null;
-        const mod = await import('./samples.js?r=' + i);
-        return mod.PIANO_SAMPLES || mod.default;
-      }
-      return await loadSampleData();
+      return await import(url + (i > 1 ? '?r=' + i : ''));
     } catch (e) {
       lastErr = e;
-      if (i < tries) await new Promise((r) => setTimeout(r, 700 * i));
+      if (i < tries) await new Promise((r) => setTimeout(r, 600 * i));
     }
   }
   throw lastErr;
+}
+
+/** 从模块里取出采样对象（每个分片模块导出一个 SAMPLES_N） */
+function pickPack(mod) {
+  if (!mod || typeof mod !== 'object') return null;
+  for (const v of Object.values(mod)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const first = Object.values(v)[0];
+      if (first && typeof first === 'object' && typeof first.b64 === 'string') return v;
+    }
+  }
+  return null;
 }
 
 const NOTE_NAMES = ['C', 'Cs', 'D', 'Ds', 'E', 'F', 'Fs', 'G', 'Gs', 'A', 'As', 'B'];
@@ -79,6 +82,7 @@ class PianoEngine {
     this.onProgress = null;
     this.onError = null;
     this.onFatal = null;
+    this.onChunkError = null;
     this._loading = null;
   }
 
@@ -143,40 +147,63 @@ class PianoEngine {
       el.muted = false;
     }
 
-    await this._decodeAll();
-    this.ready = true;
+    await this._loadAndDecode();
   }
 
-  async _decodeAll() {
-    // 先取采样数据（可能还没下载完），再逐个解码
-    let PIANO_SAMPLES;
-    try {
-      PIANO_SAMPLES = await loadSampleDataWithRetry();
-    } catch (e) {
-      if (this.onFatal) this.onFatal(e);
-      throw e;
-    }
-    const entries = Object.entries(PIANO_SAMPLES);
-    const total = entries.length;
+  async _loadAndDecode() {
+    const total = 60;
     let done = 0;
-    // 逐个解码，避免一次性并发解码把车机 CPU 打满
-    for (const [name, pack] of entries) {
-      const midi = nameToMidi(name);
-      try {
-        const bin = atob(pack.b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        let buf = await this.ctx.decodeAudioData(bytes.buffer);
-        // MP3 编码器会带入一小段前导静音（约 20~50ms），直接听是"按下去迟一点"。
-        // 这里按构建期记录的偏移精确裁掉，保证触键到出声的延迟只有输出缓冲那几毫秒。
-        buf = this._trimLeadSilence(buf, pack.lead || 0);
-        this.buffers.set(midi, buf);
-      } catch (e) {
-        if (this.onError) this.onError(name, e);
+
+    const decodePack = async (pack) => {
+      for (const [name, entry] of Object.entries(pack)) {
+        const midi = nameToMidi(name);
+        try {
+          const bin = atob(entry.b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          let buf = await this.ctx.decodeAudioData(bytes.buffer);
+          // MP3 编码器会带入一小段前导静音（约 20~50ms），按构建期记录的偏移精确裁掉
+          buf = this._trimLeadSilence(buf, entry.lead || 0);
+          this.buffers.set(midi, buf);
+        } catch (e) {
+          if (this.onError) this.onError(name, e);
+        }
+        done++;
+        this.loadProgress = Math.min(1, done / total);
+        if (this.onProgress) this.onProgress(this.loadProgress, done, total);
       }
-      done++;
-      this.loadProgress = done / total;
+    };
+
+    // 单文件版：采样已内联，直接解码
+    if (window.__PIANO_SAMPLES__) {
+      await decodePack(window.__PIANO_SAMPLES__);
+      this.ready = true;
+      return;
+    }
+
+    let failed = 0;
+    for (const url of OCTAVE_URLS) {
+      let pack = null;
+      try {
+        pack = pickPack(await importOctave(url));
+      } catch (e) {
+        failed++;
+        if (this.onChunkError) this.onChunkError(url, e);
+      }
+      if (pack) {
+        await decodePack(pack);
+      } else {
+        done = Math.min(total, done + 12);
+        this.loadProgress = done / total;
+      }
+      // 只要有任意一片到位就先允许发声，未到位的音会临时借用邻近采样
+      if (this.buffers.size > 0) this.ready = true;
       if (this.onProgress) this.onProgress(this.loadProgress, done, total);
+    }
+
+    if (this.buffers.size === 0) {
+      if (this.onFatal) this.onFatal(new Error('samples unavailable'));
+      throw new Error('samples unavailable');
     }
   }
 
@@ -212,8 +239,19 @@ class PianoEngine {
    */
   noteOn(midi, velocity = 0.8) {
     if (!this.ready) return;
-    const buf = this.buffers.get(midi);
-    if (!buf) return;
+    let buf = this.buffers.get(midi);
+    let rate = 1;
+    if (!buf) {
+      // 该八度的分片还没到：借用 ±5 个半音内最近的采样升/降调顶上，先能弹再说
+      let best = null;
+      for (const [m, b] of this.buffers) {
+        const d = Math.abs(m - midi);
+        if (d <= 5 && (!best || d < best.d)) best = { m, b, d };
+      }
+      if (!best) return;
+      buf = best.b;
+      rate = Math.pow(2, (midi - best.m) / 12);
+    }
 
     // 同音重复触发：先快速释放旧声部
     if (this.voices.has(midi)) this._releaseVoice(midi, 0.012);
@@ -245,6 +283,7 @@ class PianoEngine {
     src.connect(tone);
     tone.connect(gain);
     gain.connect(this.master);
+    if (rate !== 1) src.playbackRate.value = rate;
     src.start();
 
     this.voices.set(midi, { src, gain, tone, startedAt: this.ctx.currentTime });
