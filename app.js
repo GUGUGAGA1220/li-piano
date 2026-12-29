@@ -889,17 +889,7 @@ class App {
     d.settingsClose.addEventListener('click', () => this.closeSettings());
     d.settingsCloseBtn.addEventListener('click', () => this.closeSettings());
 
-    // 昵称与介绍：输入即存，刷新后保留
-    const onField = () => {
-      this.settings.creatorName = d.creatorName.value.trim();
-      this.settings.creatorNote = d.creatorNote.value.trim();
-      saveSettings(this.settings);
-      this.showSettingsSaved();
-    };
-    d.creatorName.addEventListener('input', onField);
-    d.creatorNote.addEventListener('input', onField);
-    d.creatorName.addEventListener('blur', onField);
-    d.creatorNote.addEventListener('blur', onField);
+    // 创作者与作品信息为只读展示，不提供编辑入口
 
     d.settingsReset.addEventListener('click', () => {
       this.settings = { ...DEFAULT_SETTINGS };
@@ -917,11 +907,13 @@ class App {
   }
 
   fillSettingsFields() {
-    this.dom.creatorName.value = this.settings.creatorName || '';
-    this.dom.creatorNote.value = this.settings.creatorNote || '';
-    // 同步作品信息区的署名展示
-    if (this.dom.authorName) this.dom.authorName.textContent = this.settings.creatorName || '—';
-    if (this.dom.authorNote) this.dom.authorNote.textContent = this.settings.creatorNote || '—';
+    // 只读展示：昵称与作品介绍直接用默认值渲染成文本
+    if (this.dom.creatorName) {
+      this.dom.creatorName.textContent = this.settings.creatorName || DEFAULT_SETTINGS.creatorName || '—';
+    }
+    if (this.dom.creatorNote) {
+      this.dom.creatorNote.textContent = this.settings.creatorNote || DEFAULT_SETTINGS.creatorNote || '—';
+    }
   }
 
   openSettings() {

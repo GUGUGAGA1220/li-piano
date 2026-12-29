@@ -132,26 +132,19 @@
     </header>
 
     <div class="settings__body">
-      <!-- 创作者信息：昵称须与理想社区投稿账号一致 -->
+      <!-- 创作者信息：昵称须与理想社区投稿账号一致（只读展示） -->
       <section class="settings__section">
         <h3 class="settings__label">创作者信息</h3>
-        <div class="field">
-          <label class="field__label" for="creator-name">理想社区昵称</label>
-          <input class="field__input" id="creator-name" type="text" maxlength="32" value="David与Livis"
-                 placeholder="请填写与理想社区投稿账号一致的昵称"
-                 autocomplete="off" spellcheck="false">
-        </div>
+        <dl class="meta">
+          <div class="meta__row"><dt>理想社区昵称</dt><dd id="creator-name">David与Livis</dd></div>
+        </dl>
       </section>
 
-      <!-- 作品信息 -->
+      <!-- 作品信息（只读展示） -->
       <section class="settings__section">
         <h3 class="settings__label">作品信息</h3>
-        <div class="field">
-          <label class="field__label" for="creator-note">作品介绍</label>
-          <input class="field__input" id="creator-note" type="text" maxlength="60"
-                 placeholder="例如：为理想车机打造专属车载钢琴" autocomplete="off">
-        </div>
         <dl class="meta">
+          <div class="meta__row"><dt>作品介绍</dt><dd id="creator-note">为理想车机打造专属车载钢琴</dd></div>
           <div class="meta__row"><dt>作品名称</dt><dd id="meta-name">Li Piano</dd></div>
           <div class="meta__row"><dt>作品形态</dt><dd>纯网页 H5，无需安装 App</dd></div>
           <div class="meta__row"><dt>功能范围</dt><dd>60 键（5 个八度）演奏、多指和弦、延音踏板三档</dd></div>
