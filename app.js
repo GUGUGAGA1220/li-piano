@@ -164,6 +164,7 @@ class PianoEngine {
           let buf = await this.ctx.decodeAudioData(bytes.buffer);
           // MP3 编码器会带入一小段前导静音（约 20~50ms），按构建期记录的偏移精确裁掉
           buf = this._trimLeadSilence(buf, entry.lead || 0);
+          buf = this._fadeIn(buf, 3);
           this.buffers.set(midi, buf);
         } catch (e) {
           if (this.onError) this.onError(name, e);
@@ -205,6 +206,23 @@ class PianoEngine {
       if (this.onFatal) this.onFatal(new Error('samples unavailable'));
       throw new Error('samples unavailable');
     }
+  }
+
+  /**
+   * 给每个采样的开头加 3ms 余弦淡入。
+   * 裁掉起音前底噪后，波形第一帧就是满幅，直接播放会有一声「咔」；
+   * 3ms 淡入既保留钢琴的颗粒感，又不会出现与音色无关的爆音。
+   */
+  _fadeIn(buf, ms = 3) {
+    const n = Math.min(buf.length, Math.round(buf.sampleRate * ms / 1000));
+    if (n < 8) return buf;
+    const ramp = new Float32Array(n);
+    for (let i = 0; i < n; i++) ramp[i] = 0.5 - 0.5 * Math.cos((Math.PI * i) / (n - 1));
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < n; i++) d[i] *= ramp[i];
+    }
+    return buf;
   }
 
   /** 裁掉 MP3 前导静音，返回新的 AudioBuffer */
