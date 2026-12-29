@@ -202,10 +202,6 @@
   <div class="loading__text" id="loading-text">正在准备钢琴音色</div>
 </div>
 
-<!-- 首屏手势提示：车机浏览器需要用户手势后才会出声 -->
-<div class="start-gate" id="start-gate">
-  <div class="start-gate__hint">轻触任意位置开始演奏</div>
-</div>
 
 <!-- 竖屏提示（非阻塞浮层，横屏版式继续可操作） -->
 <div class="rotate-hint" id="rotate-hint">
@@ -221,7 +217,6 @@
 <script>
 /* 资源加载容错：CDN 偶发 503 时自动重试，避免车机上白屏 */
 (function () {
-  var i;
   function loadCss(n) {
     var l = document.createElement('link');
     l.rel = 'stylesheet';
@@ -235,10 +230,7 @@
     s.src = 'app.js' + (n > 1 ? '?r=' + n : '');
     s.onerror = function () {
       if (n < 5) setTimeout(function () { loadJs(n + 1); }, 1000 * n);
-      else {
-        var t = document.getElementById('loading-text');
-        if (t) t.textContent = '音色加载失败，请检查网络后刷新页面';
-      }
+      else { var t = document.getElementById('loading-text'); if (t) t.textContent = '音色加载失败，请检查网络后刷新页面'; }
     };
     document.body.appendChild(s);
   }

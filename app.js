@@ -1053,14 +1053,15 @@ app.start().catch((e) => {
   if (el) el.textContent = '初始化失败：' + (e && e.message ? e.message : e);
 });
 
-// 首屏遮罩：车机浏览器需要一次用户手势才能出声
-window.addEventListener('DOMContentLoaded', () => {
+// 首屏手势：车机浏览器需要一次用户手势才能出声。
+// 提示文案已移除，首次触摸（含首次触键）即在捕获阶段解锁音频，不影响该次触键发声。
+// 不再依赖 DOMContentLoaded：模块被延迟注入时该事件可能已经触发。
+function unlockByGesture() {
+  window.removeEventListener('pointerdown', unlockByGesture, true);
+  window.removeEventListener('touchstart', unlockByGesture, true);
+  try { app.engine.unlock(); } catch (e) { console.warn(e); }
   const gate = document.getElementById('start-gate');
-  if (!gate) return;
-  const dismiss = () => {
-    gate.classList.add('is-hidden');
-    app.engine.unlock();
-    window.removeEventListener('pointerdown', dismiss);
-  };
-  window.addEventListener('pointerdown', dismiss, { once: false });
-});
+  if (gate) gate.classList.add('is-hidden');
+}
+window.addEventListener('pointerdown', unlockByGesture, { capture: true });
+window.addEventListener('touchstart', unlockByGesture, { capture: true, passive: true });
