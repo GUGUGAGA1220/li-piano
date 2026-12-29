@@ -747,6 +747,27 @@ input[type='range'].volume::-moz-range-thumb {
   transition: opacity var(--dur-mid) ease, visibility var(--dur-mid);
 }
 .loading.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* 紧凑形态：琴键已可用、音色还在后台下载时，缩成底部小胶囊，不挡操作 */
+.loading.is-compact {
+  inset: 37% auto auto 50%;
+  transform: translateX(-50%);
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(88vw, 420px);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(18, 15, 12, 0.78);
+  border: 1px solid rgba(190, 165, 120, 0.22);
+  backdrop-filter: blur(8px);
+  z-index: 40;
+  pointer-events: none;
+}
+.loading.is-compact .loading__title { display: none; }
+.loading.is-compact .loading__track { width: clamp(72px, 10vw, 120px); height: 2px; }
+.loading.is-compact .loading__text { color: var(--gold-soft); letter-spacing: 0.06em; }
 .loading__title {
   font-family: 'Brand Script', cursive;
   font-size: clamp(34px, 4.4vw, 76px);
@@ -1001,14 +1022,12 @@ input[type='range'].volume::-moz-range-thumb {
 .meta__row dt { flex: 0 0 auto; width: clamp(74px, 6vw, 96px); color: var(--text-low); }
 .meta__row dd { margin: 0; flex: 1 1 auto; color: var(--text-hi); }
 
-/* 创作者昵称这一行：标签与「作品信息」等分组标题同色，且保证六个字不折行 */
+/* 创作者昵称这一行：只需保证「理想社区昵称」六个字不折行，颜色与其他标签一致 */
 .meta__row--creator dt {
   width: auto;
   flex: 0 0 auto;
   white-space: nowrap;
-  color: var(--gold-dim);
 }
-:root[data-theme="light"] .meta__row--creator dt { color: var(--gold); }
 
 .license { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; }
 .license li { display: flex; flex-direction: column; gap: 2px; font-size: clamp(12px, 0.95vw, 15px); }
