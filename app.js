@@ -737,7 +737,6 @@ class App {
     await this.engine.init();
     this.dom.loading.classList.add('is-hidden');
     this.dom.app.classList.add('is-ready');
-    this.showToast('钢琴音色已就绪，开始弹奏吧');
   }
 
   /** 键盘显示的音 -> 实际发声音（含移调） */
