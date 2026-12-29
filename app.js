@@ -817,6 +817,22 @@ class App {
       document.fonts.ready.then(() => this.keyboard && this.keyboard.relayout());
     }
 
+    // 样式表晚到（弱网下 CSS 可能比脚本后到）会让首次排布量到错误尺寸，
+    // 这里监听琴体尺寸变化 + 整页 load，尺寸一稳就重排一次。
+    const relayoutSoon = () => {
+      if (this._relayoutRaf) return;
+      this._relayoutRaf = requestAnimationFrame(() => {
+        this._relayoutRaf = 0;
+        if (this.keyboard) this.keyboard.relayout();
+      });
+    };
+    if (window.ResizeObserver) {
+      const bodyEl = document.querySelector('.piano-body');
+      if (bodyEl) new ResizeObserver(relayoutSoon).observe(bodyEl);
+    }
+    if (document.readyState === 'complete') relayoutSoon();
+    else window.addEventListener('load', relayoutSoon, { once: true });
+
     // 触屏上双击缩放会打断演奏，禁用
     document.addEventListener('gesturestart', (e) => e.preventDefault());
     let lastTouch = 0;
