@@ -696,17 +696,12 @@ class App {
       pedalBtns: Array.from(document.querySelectorAll('[data-pedal]')),
       volume: document.getElementById('volume'),
       labelsToggle: document.getElementById('toggle-labels'),
-      octaveDown: document.getElementById('octave-down'),
-      octaveUp: document.getElementById('octave-up'),
-      octaveLabel: document.getElementById('octave-label'),
       currentNote: document.getElementById('current-note'),
       fullscreen: document.getElementById('fullscreen-btn'),
       settingsBtn: document.getElementById('settings-btn'),
       settings: document.getElementById('settings'),
       settingsClose: document.getElementById('settings-close'),
       settingsCloseBtn: document.getElementById('settings-close-btn'),
-      settingsReset: document.getElementById('settings-reset'),
-      settingsSaved: document.getElementById('settings-saved'),
       creatorName: document.getElementById('creator-name'),
       creatorNote: document.getElementById('creator-note'),
       authorName: document.getElementById('author-name'),
@@ -784,10 +779,6 @@ class App {
       saveSettings(this.settings);
     });
 
-    // 移调
-    this.dom.octaveDown.addEventListener('click', () => this.shiftOctave(-1));
-    this.dom.octaveUp.addEventListener('click', () => this.shiftOctave(1));
-
     // 全屏：失败时给出明确提示且当前区域继续可玩
     this.dom.fullscreen.addEventListener('click', async () => {
       try {
@@ -847,18 +838,6 @@ class App {
     }, { passive: false });
   }
 
-  shiftOctave(delta) {
-    const next = this.settings.octave + delta;
-    if (next < -2 || next > 2) {
-      this.showToast('移调范围为 -2 ~ +2 个八度');
-      return;
-    }
-    this.settings.octave = next;
-    this.octaveShift = next * 12;
-    this.applySettings();
-    saveSettings(this.settings);
-  }
-
   applySettings() {
     this.engine.setPedal(this.settings.pedal);
     this.engine.setVolume(this.settings.volume);
@@ -867,8 +846,6 @@ class App {
     this.dom.labelsToggle.classList.toggle('is-on', this.settings.showLabels);
     this.dom.labelsToggle.setAttribute('aria-pressed', String(this.settings.showLabels));
     this.dom.keyboard.classList.toggle('hide-labels', !this.settings.showLabels);
-    const oct = this.settings.octave;
-    this.dom.octaveLabel.textContent = oct === 0 ? '原调' : (oct > 0 ? '+' + oct + '八度' : oct + '八度');
   }
 
   applyPedalUI() {
@@ -890,15 +867,6 @@ class App {
     d.settingsCloseBtn.addEventListener('click', () => this.closeSettings());
 
     // 创作者与作品信息为只读展示，不提供编辑入口
-
-    d.settingsReset.addEventListener('click', () => {
-      this.settings = { ...DEFAULT_SETTINGS };
-      saveSettings(this.settings);
-      this.applySettings();
-      this.applyTheme();
-      this.fillSettingsFields();
-      this.showToast('已恢复默认设置');
-    });
 
     // Esc 关闭
     document.addEventListener('keydown', (e) => {
@@ -925,14 +893,6 @@ class App {
   closeSettings() {
     this.dom.settings.hidden = true;
     this.dom.settingsBtn.focus();
-  }
-
-  showSettingsSaved() {
-    const el = this.dom.settingsSaved;
-    el.textContent = '已保存';
-    el.classList.add('is-on');
-    clearTimeout(this._savedTimer);
-    this._savedTimer = setTimeout(() => el.classList.remove('is-on'), 1600);
   }
 
   /* ---------------- 深浅色主题 ---------------- */
