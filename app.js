@@ -169,7 +169,7 @@ class PianoEngine {
   }
 
   async _loadAndDecode() {
-    const total = 37;   // 真实采样数：C2–C5 共 37 个音（C1–B1 借用 C2–B2 降八度演奏）
+    const total = 37;   // 真实采样数：C2–C5 共 37 个音，与键盘音域完全一致，不需要借用
     let done = 0;
 
     const decodePack = async (pack) => {
@@ -443,7 +443,7 @@ class PianoEngine {
 
 /* ===== js/keyboard.js ===== */
 /**
- * 键盘模块：49 键（C1–C5）真实钢琴几何 + 多点触控
+ * 键盘模块：37 键（C2–C5）真实钢琴几何 + 多点触控
  *
  * 几何依据真实钢琴比例：
  *  - 白键宽 23.5mm、高 150mm
@@ -453,14 +453,14 @@ class PianoEngine {
  */
 
 
-const KEY_START_MIDI = 24;   // C1
-const KEY_COUNT = 49;        // C1..C5（4 个八度 + 收尾 C5）
+const KEY_START_MIDI = 36;   // C2
+const KEY_COUNT = 37;        // C2..C5（3 个完整八度 + 收尾 C5）
 const KEY_END_MIDI = KEY_START_MIDI + KEY_COUNT - 1;
 
 const BLACK_SEMIS = [1, 3, 6, 8, 10];
 const WHITE_SEMIS = [0, 2, 4, 5, 7, 9, 11];
 
-/** 白键总数（49 键 = 4 个八度的 28 个白键 + 收尾的 C5，共 29 个） */
+/** 白键总数（37 键 = 3 个八度的 21 个白键 + 收尾的 C5，共 22 个） */
 const WHITE_KEY_COUNT = (() => {
   let n = 0;
   for (let i = 0; i < KEY_COUNT; i++) {
@@ -478,10 +478,10 @@ const BLACK_W_RATIO = 0.583;
 // 黑键高度 / 白键高度 = 95 / 150
 const BLACK_H_RATIO = 0.633;
 
-/** 计算 49 个键的布局信息 */
+/** 计算 37 个键的布局信息 */
 function buildLayout() {
   const keys = [];
-  const whiteTotal = WHITE_KEY_COUNT;      // 29 个白键（4 个八度 + C5）
+  const whiteTotal = WHITE_KEY_COUNT;      // 22 个白键（C2–B4 共 21 个 + 收尾 C5）
   let whiteIndex = 0;
 
   for (let i = 0; i < KEY_COUNT; i++) {
@@ -537,10 +537,10 @@ class Keyboard {
    * 按容器可用空间计算键区尺寸。
    *
    * 理想 i6 2026 款前排是 29 英寸 6K 超宽全景屏，视口比例约 32:9，横向很宽裕：
-   * 49 键铺满 29 英寸屏时单个白键约 22mm，接近真实钢琴的 23.5mm。
+   * 37 键铺满 29 英寸屏时单个白键约 27mm，比真实钢琴的 23.5mm 更宽松，远看更好按。
    *
    * 尺寸策略（宽度优先，键宽直接决定手感与物理尺寸感）：
-   *   - 宽度铺满琴体，49 键一屏可见、无需横向拖动
+   *   - 宽度铺满琴体，37 键一屏可见、无需横向拖动
    *   - 键长按真实钢琴的 6.4:1（150mm / 23.5mm）计算
    *   - 琴体里放不下时，按可用高度等比缩小宽度（键区居中）
    *   - 放得下的富余高度全部交给键床铭牌带，琴体下方不留空白木纹
