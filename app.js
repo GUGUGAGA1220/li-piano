@@ -555,7 +555,7 @@ class Keyboard {
     const WHITE_TOTAL = WHITE_KEY_COUNT;    // 白键总数
     const REAL_RATIO = 6.4;    // 真实钢琴白键高/宽（150mm / 23.5mm）
 
-    // 可用空间取「琴台」的内容盒：琴体在里面居中，本身宽度随键区走
+    // 可用空间取「琴台」的内容盒
     const scs = getComputedStyle(stage);
     const SW = stage.clientWidth - parseFloat(scs.paddingLeft) - parseFloat(scs.paddingRight);
     const SH = stage.clientHeight - parseFloat(scs.paddingTop) - parseFloat(scs.paddingBottom)
@@ -577,24 +577,28 @@ class Keyboard {
         + (parseFloat(kcs.marginBottom) || 0);
     }
 
-    // 尺寸策略：保持真钢琴长宽比，键区在琴体里铺满可用宽度，
-    // 琴体宽度 = 键区宽度 + 两侧腮板，整块琴居中——上方顶栏、铭牌 logo 与琴体同一条中轴，
-    // 既不顶天立地，也不会左右各甩出一大片空木纹。
-    const maxKeysH = Math.max(120, SH - padY - bedContent - 16);
-    let keysH = maxKeysH;
-    let keysW = (keysH / REAL_RATIO) * WHITE_TOTAL;
-    if (keysW + padX > SW) {
-      // 横向放不下：按宽度收紧，再按比例回算高度
-      keysW = Math.max(240, SW - padX);
-      keysH = (keysW / WHITE_TOTAL) * REAL_RATIO;
-      if (keysH > maxKeysH) {
-        keysH = maxKeysH;
-        keysW = (keysH / REAL_RATIO) * WHITE_TOTAL;
-      }
+    const maxKeysH = Math.max(120, SH - padY - bedContent - 10);
+    const availableW = Math.max(240, SW - padX);
+    const ratio = SW / SH;
+
+    // 超宽车机屏（≥2:1）：键区横向铺满整块屏，两侧只留腮板，
+    // 高度吃掉剩余空间——先满足"琴键够宽、两边不留空"，比例随屏幕走。
+    if (ratio >= 2) {
+      body.style.width = '';
+      body.style.alignSelf = '';
+      host.style.height = maxKeysH + 'px';
+      this.keysBox.style.width = Math.round(availableW) + 'px';
+      this.keysBox.style.height = Math.round(maxKeysH) + 'px';
+      this.keysBox.style.left = '0px';
+      this.keysBox.style.top = '0px';
+      return;
     }
+
+    // 常规比例屏：保持真钢琴长宽比，居中摆放，琴体宽度随键区走
+    let keysH = Math.min(maxKeysH, (availableW / WHITE_TOTAL) * REAL_RATIO);
+    let keysW = (keysH / REAL_RATIO) * WHITE_TOTAL;
     keysW = Math.round(keysW);
     keysH = Math.round(keysH);
-
     body.style.width = Math.round(keysW + padX) + 'px';
     body.style.alignSelf = 'center';
     host.style.height = keysH + 'px';

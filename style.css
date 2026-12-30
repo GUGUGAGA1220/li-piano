@@ -253,19 +253,29 @@ body {
  * 保证品牌区、踏板、音量、外观、音阶、图标按钮一行排完不溢出。
  */
 @media (max-width: 1999px) and (min-aspect-ratio: 2/1) {
-  .topbar { gap: clamp(10px, 1vw, 22px); }
-  .controls { gap: clamp(8px, 1vw, 20px); }
-  .brandplate { gap: clamp(8px, 0.8vw, 16px); }
-  .brandplate__name { font-size: clamp(24px, 1.8vw, 36px); }
-  .brandplate__sub { font-size: 10px; letter-spacing: 0.22em; }
-  .control-label { font-size: 12px; letter-spacing: 0.06em; }
-  .pedal-switch__btn { font-size: 15px; padding: 7px 13px; min-height: 44px; }
-  .theme-switch__btn { font-size: 15px; padding: 7px 11px; min-height: 44px; }
-  .icon-btn { width: 44px; height: 44px; font-size: 19px; }
-  input[type='range'].volume { width: clamp(90px, 9vw, 150px); height: 36px; }
-  input[type='range'].volume::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -6px; }
-  .note-readout__label { font-size: 12px; white-space: nowrap; }
-  .note-readout__value { font-size: 22px; }
+  .topbar {
+    gap: clamp(12px, 1.1vw, 26px);
+    padding-top: calc(var(--safe-t) + clamp(6px, 0.9vh, 14px));
+    padding-bottom: clamp(6px, 0.9vh, 14px);
+  }
+  .controls { gap: clamp(12px, 1.3vw, 28px); align-items: flex-end; }
+  /* 每个控件组的标题统一压在控件上方，形成一条对齐的 Dock 标签行 */
+  .control-group { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .control-label { line-height: 1.1; }
+  /* 音符读数同样把标题压在上方，和踏板 / 音量 / 外观对齐 */
+  .note-readout { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .brandplate { gap: clamp(8px, 0.9vw, 18px); }
+  .brandplate__name { font-size: clamp(30px, 2.2vw, 46px); }
+  .brandplate__sub { font-size: 11px; letter-spacing: 0.24em; }
+  .control-label { font-size: 13.5px; letter-spacing: 0.08em; }
+  .pedal-switch__btn { font-size: 17px; padding: 10px 17px; min-height: 50px; }
+  .theme-switch__btn { font-size: 17px; padding: 10px 14px; min-height: 50px; }
+  .icon-btn { width: 50px; height: 50px; font-size: 21px; }
+  input[type='range'].volume { width: clamp(110px, 11vw, 200px); height: 40px; }
+  input[type='range'].volume::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -7px; }
+  .note-readout__label { font-size: 13px; white-space: nowrap; }
+  .note-readout__value { font-size: 25px; }
+}
 }
 
 .control-group {
