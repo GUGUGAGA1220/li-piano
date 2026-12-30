@@ -470,9 +470,8 @@ input[type='range'].volume::-moz-range-thumb {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  /* 左右不留边：琴体与琴键直接贴到屏幕边缘，把超宽屏的横向空间全部给琴键 */
-  padding: clamp(4px, 0.8vh, 12px) var(--safe-r)
-           calc(var(--safe-b) + clamp(4px, 0.8vh, 10px)) var(--safe-l);
+  padding: clamp(6px, 1vh, 16px) calc(var(--safe-r) + clamp(12px, 1.6vw, 26px))
+           calc(var(--safe-b) + clamp(6px, 1vh, 14px)) calc(var(--safe-l) + clamp(12px, 1.6vw, 26px));
   gap: clamp(5px, 0.7vh, 12px);
 }
 
@@ -482,8 +481,8 @@ input[type='range'].volume::-moz-range-thumb {
   position: relative;
   min-height: 0;
   border-radius: var(--radius-md);
-  /* 底部留出底座前沿的高度，键区正好坐在底座上；左右内边距为 0，键区贴边 */
-  padding: clamp(3px, 0.5vh, 8px) 0 clamp(18px, 3vh, 40px);
+  /* 底部留出底座前沿的高度，键区正好坐在底座上 */
+  padding: clamp(4px, 0.6vh, 10px) clamp(10px, 1.3vw, 26px) clamp(22px, 3.4vh, 48px);
   background:
     /* 木纹：多层细密条纹模拟胡桃木纵向纹理 */
     repeating-linear-gradient(92deg,
@@ -497,6 +496,8 @@ input[type='range'].volume::-moz-range-thumb {
   box-shadow: var(--shadow-deep), inset 0 1px 0 rgba(255,255,255,0.07);
   display: flex;
   flex-direction: column;
+  /* 琴体宽度由 JS 按键区算出来，多余纵向空间留在琴盖上方（真琴 fallboard 的位置） */
+  justify-content: flex-end;
   overflow: hidden;
 }
 :root[data-theme="light"] .piano-body {
@@ -671,7 +672,6 @@ input[type='range'].volume::-moz-range-thumb {
 
 .keyboard__keys {
   position: absolute;
-  border-radius: 0;
   background: #0b0907;
   border-radius: var(--radius-sm);
   overflow: hidden;

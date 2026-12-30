@@ -169,7 +169,7 @@ class PianoEngine {
   }
 
   async _loadAndDecode() {
-    const total = 37;   // 真实采样数：C2–C5 共 37 个音，与键盘音域完全一致，不需要借用
+    const total = 41;   // 真实采样数：C2–E5 音域内 41 个音全部有录音
     let done = 0;
 
     const decodePack = async (pack) => {
@@ -443,7 +443,7 @@ class PianoEngine {
 
 /* ===== js/keyboard.js ===== */
 /**
- * 键盘模块：37 键（C2–C5）真实钢琴几何 + 多点触控
+ * 键盘模块：41 键（C2–E5）真实钢琴几何 + 多点触控
  *
  * 几何依据真实钢琴比例：
  *  - 白键宽 23.5mm、高 150mm
@@ -454,13 +454,13 @@ class PianoEngine {
 
 
 const KEY_START_MIDI = 36;   // C2
-const KEY_COUNT = 37;        // C2..C5（3 个完整八度 + 收尾 C5）
+const KEY_COUNT = 41;        // C2..E5（3 个完整八度 + C5/D5/E5 三个收尾音）
 const KEY_END_MIDI = KEY_START_MIDI + KEY_COUNT - 1;
 
 const BLACK_SEMIS = [1, 3, 6, 8, 10];
 const WHITE_SEMIS = [0, 2, 4, 5, 7, 9, 11];
 
-/** 白键总数（37 键 = 3 个八度的 21 个白键 + 收尾的 C5，共 22 个） */
+/** 白键总数（41 键 = 3 个八度的 21 个白键 + 收尾的 C5/D5/E5，共 24 个） */
 const WHITE_KEY_COUNT = (() => {
   let n = 0;
   for (let i = 0; i < KEY_COUNT; i++) {
@@ -478,10 +478,10 @@ const BLACK_W_RATIO = 0.583;
 // 黑键高度 / 白键高度 = 95 / 150
 const BLACK_H_RATIO = 0.633;
 
-/** 计算 37 个键的布局信息 */
+/** 计算 41 个键的布局信息 */
 function buildLayout() {
   const keys = [];
-  const whiteTotal = WHITE_KEY_COUNT;      // 22 个白键（C2–B4 共 21 个 + 收尾 C5）
+  const whiteTotal = WHITE_KEY_COUNT;      // 24 个白键（C2–B4 共 21 个 + 收尾 C5/D5/E5）
   let whiteIndex = 0;
 
   for (let i = 0; i < KEY_COUNT; i++) {
@@ -549,45 +549,57 @@ class Keyboard {
     const body = document.querySelector('.piano-body');
     const host = this.root;
     if (!body || !host) return;
+    const stage = body.parentElement;
+    if (!stage) return;
 
     const WHITE_TOTAL = WHITE_KEY_COUNT;    // 白键总数
-    const REAL_RATIO = 6.4;    // 真实钢琴白键高/宽（仅作为“想要多高”的参考）
+    const REAL_RATIO = 6.4;    // 真实钢琴白键高/宽（150mm / 23.5mm）
 
-    // 琴体内容区可用宽高（去掉内边距）
-    const cs = getComputedStyle(body);
-    const availW = body.clientWidth
-      - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    const availH = body.clientHeight
-      - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    if (availW <= 0 || availH <= 0) return;
+    // 可用空间取「琴台」的内容盒：琴体在里面居中，本身宽度随键区走
+    const scs = getComputedStyle(stage);
+    const SW = stage.clientWidth - parseFloat(scs.paddingLeft) - parseFloat(scs.paddingRight);
+    const SH = stage.clientHeight - parseFloat(scs.paddingTop) - parseFloat(scs.paddingBottom)
+      - (parseFloat(scs.gap) || 0);
+    if (SW <= 0 || SH <= 0) return;
 
-    // 键床铭牌带的"内容高度"：只按 logo 实际渲染高度算，
-    // 不能用 scrollHeight（keybed 会被 flex 拉伸，导致反馈循环）。
-    const measureBed = () => {
-      const bed = document.querySelector('.keybed');
-      const logoEl = document.querySelector('.keybed__name');
-      if (!bed || !logoEl) return 0;
-      const bcs = getComputedStyle(bed);
-      return logoEl.getBoundingClientRect().height
-        + (parseFloat(bcs.paddingTop) || 0) * 2
-        + (parseFloat(bcs.marginBottom) || 0);
-    };
+    const bcs = getComputedStyle(body);
+    const padX = (parseFloat(bcs.paddingLeft) || 0) + (parseFloat(bcs.paddingRight) || 0);
+    const padY = (parseFloat(bcs.paddingTop) || 0) + (parseFloat(bcs.paddingBottom) || 0);
 
-    // 铺满策略：宽度永远占满（左右不留边），高度吃掉剩余空间。
-    // 屏幕偏矮时，先自动收小铭牌带（.is-tight），把纵向空间让给琴键，
-    // 让白键尽量接近真实钢琴的长宽比；实在不够就直接压短键长，绝不横向留白。
-    body.classList.remove('is-tight');
-    let bedContent = measureBed();
-    const idealH = (availW / WHITE_TOTAL) * REAL_RATIO;
-    if (idealH > availH - bedContent - 8) {
-      body.classList.add('is-tight');
-      bedContent = measureBed();   // 触发排版后重新量
+    // 键床铭牌带的内容高度（按 logo 实际渲染高度算，避免 flex 拉伸导致的反馈循环）
+    const bed = document.querySelector('.keybed');
+    const logoEl = document.querySelector('.keybed__name');
+    let bedContent = 0;
+    if (bed && logoEl) {
+      const kcs = getComputedStyle(bed);
+      bedContent = logoEl.getBoundingClientRect().height
+        + (parseFloat(kcs.paddingTop) || 0) * 2
+        + (parseFloat(kcs.marginBottom) || 0);
     }
 
-    const h = Math.max(140, availH - bedContent - 8);
-    host.style.height = h + 'px';
-    this.keysBox.style.width = availW + 'px';
-    this.keysBox.style.height = h + 'px';
+    // 尺寸策略：保持真钢琴长宽比，键区在琴体里铺满可用宽度，
+    // 琴体宽度 = 键区宽度 + 两侧腮板，整块琴居中——上方顶栏、铭牌 logo 与琴体同一条中轴，
+    // 既不顶天立地，也不会左右各甩出一大片空木纹。
+    const maxKeysH = Math.max(120, SH - padY - bedContent - 16);
+    let keysH = maxKeysH;
+    let keysW = (keysH / REAL_RATIO) * WHITE_TOTAL;
+    if (keysW + padX > SW) {
+      // 横向放不下：按宽度收紧，再按比例回算高度
+      keysW = Math.max(240, SW - padX);
+      keysH = (keysW / WHITE_TOTAL) * REAL_RATIO;
+      if (keysH > maxKeysH) {
+        keysH = maxKeysH;
+        keysW = (keysH / REAL_RATIO) * WHITE_TOTAL;
+      }
+    }
+    keysW = Math.round(keysW);
+    keysH = Math.round(keysH);
+
+    body.style.width = Math.round(keysW + padX) + 'px';
+    body.style.alignSelf = 'center';
+    host.style.height = keysH + 'px';
+    this.keysBox.style.width = keysW + 'px';
+    this.keysBox.style.height = keysH + 'px';
     this.keysBox.style.left = '0px';
     this.keysBox.style.top = '0px';
   }
