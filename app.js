@@ -551,7 +551,7 @@ class Keyboard {
     if (!body || !host) return;
 
     const WHITE_TOTAL = WHITE_KEY_COUNT;    // 白键总数
-    const REAL_RATIO = 6.4;    // 真实钢琴白键高/宽
+    const REAL_RATIO = 6.4;    // 真实钢琴白键高/宽（仅作为“想要多高”的参考）
 
     // 琴体内容区可用宽高（去掉内边距）
     const cs = getComputedStyle(body);
@@ -561,34 +561,35 @@ class Keyboard {
       - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     if (availW <= 0 || availH <= 0) return;
 
-    // 宽度优先：铺满可用宽度，键长按真实比例
-    let w = availW;
-    let h = (w / WHITE_TOTAL) * REAL_RATIO;
-
     // 键床铭牌带的"内容高度"：只按 logo 实际渲染高度算，
     // 不能用 scrollHeight（keybed 会被 flex 拉伸，导致反馈循环）。
-    const bed = document.querySelector('.keybed');
-    const logoEl = document.querySelector('.keybed__name');
-    let bedContent = 0;
-    if (bed && logoEl) {
-      const logoH = logoEl.getBoundingClientRect().height;
-      const padY = parseFloat(getComputedStyle(bed).paddingTop) || 0;
-      bedContent = logoH + padY * 2;
+    const measureBed = () => {
+      const bed = document.querySelector('.keybed');
+      const logoEl = document.querySelector('.keybed__name');
+      if (!bed || !logoEl) return 0;
+      const bcs = getComputedStyle(bed);
+      return logoEl.getBoundingClientRect().height
+        + (parseFloat(bcs.paddingTop) || 0) * 2
+        + (parseFloat(bcs.marginBottom) || 0);
+    };
+
+    // 铺满策略：宽度永远占满（左右不留边），高度吃掉剩余空间。
+    // 屏幕偏矮时，先自动收小铭牌带（.is-tight），把纵向空间让给琴键，
+    // 让白键尽量接近真实钢琴的长宽比；实在不够就直接压短键长，绝不横向留白。
+    body.classList.remove('is-tight');
+    let bedContent = measureBed();
+    const idealH = (availW / WHITE_TOTAL) * REAL_RATIO;
+    if (idealH > availH - bedContent - 8) {
+      body.classList.add('is-tight');
+      bedContent = measureBed();   // 触发排版后重新量
     }
 
-    if (h > availH - bedContent - 12) {
-      // 高度不足：按可用高度等比缩小宽度，保持真实比例
-      h = Math.max(120, availH - bedContent - 12);
-      w = (h / REAL_RATIO) * WHITE_TOTAL;
-    }
-
-    // 键区容器占满琴体剩余高度，键区在其内部按真实比例定位
-    host.style.height = (availH - bedContent - 12) + 'px';
-    this.keysBox.style.width = w + 'px';
+    const h = Math.max(140, availH - bedContent - 8);
+    host.style.height = h + 'px';
+    this.keysBox.style.width = availW + 'px';
     this.keysBox.style.height = h + 'px';
-    this.keysBox.style.left = (availW - w) / 2 + 'px';
-    // 键区贴在容器底部，紧贴底座前沿，消除琴体下方空白
-    this.keysBox.style.top = (availH - bedContent - 12 - h) + 'px';
+    this.keysBox.style.left = '0px';
+    this.keysBox.style.top = '0px';
   }
 
   /** 窗口尺寸/形态变化后重新适配 */

@@ -204,7 +204,7 @@ body {
  * 因此超宽屏下顶栏只保留紧凑的字标（大号手写体 logo 留在键床铭牌带上，
  * 那才是真实钢琴品牌名的位置）。
  */
-@media (min-width: 2000px) {
+@media (min-width: 2000px), (min-aspect-ratio: 2/1) {
   .topbar {
     gap: clamp(24px, 2vw, 48px);
     padding-top: calc(var(--safe-t) + clamp(4px, 0.7vh, 12px));
@@ -247,10 +247,32 @@ body {
   .note-readout__value { font-size: 30px; }
 }
 
+/*
+ * 超宽但不算巨大的车机屏（例如 1600–1999 CSS px 宽、16:6 左右的横屏）：
+ * 上面的 58px 固定控件尺寸会撑爆顶栏，这里按比例收一档，
+ * 保证品牌区、踏板、音量、外观、音阶、图标按钮一行排完不溢出。
+ */
+@media (max-width: 1999px) and (min-aspect-ratio: 2/1) {
+  .topbar { gap: clamp(10px, 1vw, 22px); }
+  .controls { gap: clamp(8px, 1vw, 20px); }
+  .brandplate { gap: clamp(8px, 0.8vw, 16px); }
+  .brandplate__name { font-size: clamp(24px, 1.8vw, 36px); }
+  .brandplate__sub { font-size: 10px; letter-spacing: 0.22em; }
+  .control-label { font-size: 12px; letter-spacing: 0.06em; }
+  .pedal-switch__btn { font-size: 15px; padding: 7px 13px; min-height: 44px; }
+  .theme-switch__btn { font-size: 15px; padding: 7px 11px; min-height: 44px; }
+  .icon-btn { width: 44px; height: 44px; font-size: 19px; }
+  input[type='range'].volume { width: clamp(90px, 9vw, 150px); height: 36px; }
+  input[type='range'].volume::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -6px; }
+  .note-readout__label { font-size: 12px; white-space: nowrap; }
+  .note-readout__value { font-size: 22px; }
+}
+
 .control-group {
   display: flex;
   align-items: center;
   gap: clamp(8px, 0.85vw, 16px);
+  flex: 0 0 auto;
 }
 
 .control-label {
@@ -448,8 +470,9 @@ input[type='range'].volume::-moz-range-thumb {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: clamp(6px, 1vh, 16px) calc(var(--safe-r) + clamp(12px, 1.8vw, 28px))
-           calc(var(--safe-b) + clamp(6px, 1vh, 14px)) calc(var(--safe-l) + clamp(12px, 1.8vw, 28px));
+  /* 左右不留边：琴体与琴键直接贴到屏幕边缘，把超宽屏的横向空间全部给琴键 */
+  padding: clamp(4px, 0.8vh, 12px) var(--safe-r)
+           calc(var(--safe-b) + clamp(4px, 0.8vh, 10px)) var(--safe-l);
   gap: clamp(5px, 0.7vh, 12px);
 }
 
@@ -459,8 +482,8 @@ input[type='range'].volume::-moz-range-thumb {
   position: relative;
   min-height: 0;
   border-radius: var(--radius-md);
-  /* 底部留出底座前沿的高度，键区正好坐在底座上 */
-  padding: clamp(4px, 0.6vh, 10px) clamp(8px, 1.1vh, 18px) clamp(26px, 4.2vh, 54px);
+  /* 底部留出底座前沿的高度，键区正好坐在底座上；左右内边距为 0，键区贴边 */
+  padding: clamp(3px, 0.5vh, 8px) 0 clamp(18px, 3vh, 40px);
   background:
     /* 木纹：多层细密条纹模拟胡桃木纵向纹理 */
     repeating-linear-gradient(92deg,
@@ -601,13 +624,25 @@ input[type='range'].volume::-moz-range-thumb {
 
 /* 超宽屏：键床铭牌放大，充分利用 fallboard 的横向空间，
  * 这里也是全屏最大的一处手写体 logo（真实钢琴品牌名的位置） */
-@media (min-width: 2000px) {
+@media (min-width: 2000px), (min-aspect-ratio: 2/1) {
   .keybed__name { font-size: clamp(52px, 2.9vw, 104px); }
   .keybed { padding: clamp(8px, 1.1vh, 18px) clamp(10px, 1vw, 24px); }
 }
 
 
-/* 键盘容器：高度由 JS 按真实钢琴比例设定，宽度铺满琴体 */
+/*
+ * 屏幕偏矮（超宽 32:9 车机屏常见）时，JS 会给琴体加 .is-tight：
+ * 铭牌带收成一条细带，纵向空间尽量留给琴键，保证白键接近真实钢琴的长宽比。
+ */
+.piano-body.is-tight .keybed {
+  padding: 2px clamp(6px, 0.8vw, 14px);
+  margin: 0 0 4px;
+}
+.piano-body.is-tight .keybed__name { font-size: clamp(18px, 1.5vw, 34px); line-height: 1.1; }
+.piano-body.is-tight .keybed::before,
+.piano-body.is-tight .keybed::after { display: none; }
+
+/* 键盘容器：高度由 JS 按可用空间设定，宽高都铺满琴体 */
 .keyboard {
   position: relative;
   flex: 0 0 auto;
@@ -636,6 +671,7 @@ input[type='range'].volume::-moz-range-thumb {
 
 .keyboard__keys {
   position: absolute;
+  border-radius: 0;
   background: #0b0907;
   border-radius: var(--radius-sm);
   overflow: hidden;
