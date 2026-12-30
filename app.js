@@ -17,9 +17,9 @@
  */
 const OCTAVE_URLS = [
   './samples/oct4.js',
-  './samples/oct5.js',
   './samples/oct3.js',
   './samples/oct2.js',
+  './samples/top.js',
 ];
 
 async function importOctave(url, tries = 4) {
@@ -113,7 +113,7 @@ class PianoEngine {
     }
     this.baseLatency = this.ctx.baseLatency;
 
-    // 主链路：voice -> master -> 媒体元素
+    // 主链路：voice -> master -> 压缩 -> 输出
     this.master = this.ctx.createGain();
     this.master.gain.value = 1;
 
@@ -127,12 +127,17 @@ class PianoEngine {
 
     this.master.connect(this.comp);
 
-    // 输出接到 MediaStreamDestination，再由 <audio> 元素播放，
-    // 让车机浏览器把本页面识别为"有整页音频"，可统一暂停/恢复。
+    // 输出分两路：
+    // 1) 直接接 AudioContext.destination —— 延迟最低的一条路（弹奏的手感全靠它）；
+    // 2) 另接一个 MediaStreamDestination，交给页面里的 <audio> 元素（音量置 0）播放，
+    //    这样车机浏览器仍把本页识别为「有整页音频」，可被统一暂停/恢复，但不会再被
+    //    媒体元素的缓冲链路拖慢出声时间。
     this.dest = this.ctx.createMediaStreamDestination();
+    this.comp.connect(this.ctx.destination);
     this.comp.connect(this.dest);
 
     const el = document.createElement('audio');
+    el.volume = 0;
     el.srcObject = this.dest.stream;
     el.setAttribute('playsinline', '');
     el.setAttribute('aria-hidden', 'true');
@@ -150,7 +155,7 @@ class PianoEngine {
   }
 
   async _loadAndDecode() {
-    const total = 48;
+    const total = 37;   // 真实采样数：C2–C5 共 37 个音（C1–B1 借用 C2–B2 降八度演奏）
     let done = 0;
 
     const decodePack = async (pack) => {
@@ -259,15 +264,24 @@ class PianoEngine {
     let buf = this.buffers.get(midi);
     let rate = 1;
     if (!buf) {
-      // 该八度的分片还没到：借用 ±5 个半音内最近的采样升/降调顶上，先能弹再说
-      let best = null;
-      for (const [m, b] of this.buffers) {
-        const d = Math.abs(m - midi);
-        if (d <= 5 && (!best || d < best.d)) best = { m, b, d };
+      // 该八度的分片还没到、或该音本身没有采样（C1–B1 没有录音）：
+      // 优先用正上方一个八度的同音名采样降八度演奏（音色最接近），再退到 ±5 个半音内最近的采样
+      if (this.buffers.has(midi + 12)) {
+        buf = this.buffers.get(midi + 12);
+        rate = 0.5;
+      } else if (this.buffers.has(midi - 12)) {
+        buf = this.buffers.get(midi - 12);
+        rate = 2;
+      } else {
+        let best = null;
+        for (const [m, b] of this.buffers) {
+          const d = Math.abs(m - midi);
+          if (d <= 5 && (!best || d < best.d)) best = { m, b, d };
+        }
+        if (!best) return;
+        buf = best.b;
+        rate = Math.pow(2, (midi - best.m) / 12);
       }
-      if (!best) return;
-      buf = best.b;
-      rate = Math.pow(2, (midi - best.m) / 12);
     }
 
     // 同音重复触发：先快速释放旧声部
@@ -415,7 +429,7 @@ class PianoEngine {
 
 /* ===== js/keyboard.js ===== */
 /**
- * 键盘模块：48 键（C2–B5，4 个八度）真实钢琴几何 + 多点触控
+ * 键盘模块：49 键（C1–C5）真实钢琴几何 + 多点触控
  *
  * 几何依据真实钢琴比例：
  *  - 白键宽 23.5mm、高 150mm
@@ -425,12 +439,21 @@ class PianoEngine {
  */
 
 
-const KEY_START_MIDI = 36;   // C2
-const KEY_COUNT = 48;        // 4 个八度 -> C2..B5
+const KEY_START_MIDI = 24;   // C1
+const KEY_COUNT = 49;        // C1..C5（4 个八度 + 收尾 C5）
 const KEY_END_MIDI = KEY_START_MIDI + KEY_COUNT - 1;
 
 const BLACK_SEMIS = [1, 3, 6, 8, 10];
 const WHITE_SEMIS = [0, 2, 4, 5, 7, 9, 11];
+
+/** 白键总数（49 键 = 4 个八度的 28 个白键 + 收尾的 C5，共 29 个） */
+const WHITE_KEY_COUNT = (() => {
+  let n = 0;
+  for (let i = 0; i < KEY_COUNT; i++) {
+    if (!BLACK_SEMIS.includes((KEY_START_MIDI + i) % 12)) n++;
+  }
+  return n;
+})();
 // 黑键中心相对"该八度首个白键左边缘"的绝对位置（单位=白键宽）。
 // 真实钢琴（白键 23.5mm、黑键 13.7mm）上黑键落在相邻白键的分界处：
 // C#=0.90、D#=1.90（两键相距 1 个白键宽，紧邻成组），
@@ -441,10 +464,10 @@ const BLACK_W_RATIO = 0.583;
 // 黑键高度 / 白键高度 = 95 / 150
 const BLACK_H_RATIO = 0.633;
 
-/** 计算 48 个键的布局信息 */
+/** 计算 49 个键的布局信息 */
 function buildLayout() {
   const keys = [];
-  const whiteTotal = KEY_COUNT / 12 * 7;   // 28 个白键
+  const whiteTotal = WHITE_KEY_COUNT;      // 29 个白键（4 个八度 + C5）
   let whiteIndex = 0;
 
   for (let i = 0; i < KEY_COUNT; i++) {
@@ -500,10 +523,10 @@ class Keyboard {
    * 按容器可用空间计算键区尺寸。
    *
    * 理想 i6 2026 款前排是 29 英寸 6K 超宽全景屏，视口比例约 32:9，横向很宽裕：
-   * 48 键铺满 29 英寸屏时单个白键约 23mm，几乎等于真实钢琴的 23.5mm。
+   * 49 键铺满 29 英寸屏时单个白键约 22mm，接近真实钢琴的 23.5mm。
    *
    * 尺寸策略（宽度优先，键宽直接决定手感与物理尺寸感）：
-   *   - 宽度铺满琴体，48 键一屏可见、无需横向拖动
+   *   - 宽度铺满琴体，49 键一屏可见、无需横向拖动
    *   - 键长按真实钢琴的 6.4:1（150mm / 23.5mm）计算
    *   - 琴体里放不下时，按可用高度等比缩小宽度（键区居中）
    *   - 放得下的富余高度全部交给键床铭牌带，琴体下方不留空白木纹
@@ -513,7 +536,7 @@ class Keyboard {
     const host = this.root;
     if (!body || !host) return;
 
-    const WHITE_TOTAL = 35;    // 白键总数
+    const WHITE_TOTAL = WHITE_KEY_COUNT;    // 白键总数
     const REAL_RATIO = 6.4;    // 真实钢琴白键高/宽
 
     // 琴体内容区可用宽高（去掉内边距）
