@@ -132,8 +132,14 @@ class PianoEngine {
     // 2) 另接一个 MediaStreamDestination，交给页面里的 <audio> 元素（音量置 0）播放，
     //    这样车机浏览器仍把本页识别为「有整页音频」，可被统一暂停/恢复，但不会再被
     //    媒体元素的缓冲链路拖慢出声时间。
+    // 低延迟主路：comp -> gate -> ctx.destination（直连，不再经媒体元素缓冲）
+    this.gate = this.ctx.createGain();
+    this.gate.gain.value = 1;
+    this.comp.connect(this.gate);
+    this.gate.connect(this.ctx.destination);
+
+    // 旁路：同一声源交给一个静音的 <audio> 元素做「整页音频」锚点
     this.dest = this.ctx.createMediaStreamDestination();
-    this.comp.connect(this.ctx.destination);
     this.comp.connect(this.dest);
 
     const el = document.createElement('audio');
@@ -144,6 +150,14 @@ class PianoEngine {
     el.style.display = 'none';
     document.body.appendChild(el);
     this.mediaEl = el;
+    // 车机/系统对「整页音频」的暂停、恢复、来电接管都作用在这个元素上，
+    // 声音本身走直连，所以这里用 gate 跟随元素的播放状态，保证被接管时钢琴真的静下来。
+    el.addEventListener('pause', () => {
+      if (this.gate) this.gate.gain.setTargetAtTime(0, this.ctx.currentTime, 0.01);
+    });
+    el.addEventListener('play', () => {
+      if (this.gate) this.gate.gain.setTargetAtTime(1, this.ctx.currentTime, 0.01);
+    });
     try {
       await el.play();
     } catch (e) {
